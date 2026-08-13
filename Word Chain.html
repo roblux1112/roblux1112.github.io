@@ -1,0 +1,1040 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Word Chain - เกมต่อคำศัพท์</title>
+    <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;500;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #FF477E;
+            --secondary: #FF85A1;
+            --success: #4CAF50;
+            --warning: #FF9800;
+            --danger: #f44336;
+            --bg: #FFEDF2;
+        }
+
+        body {
+            font-family: 'Kanit', sans-serif;
+            background: linear-gradient(135deg, #FF9A8B 0%, #FF6A88 55%, #FF99AC 100%);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            color: #333;
+        }
+
+        #game-container {
+            background: white;
+            width: 90%;
+            max-width: 500px;
+            padding: 25px;
+            border-radius: 30px;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.2);
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .screen { display: none; }
+        .active { display: block; animation: fadeIn 0.5s; }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        h1 { color: var(--primary); font-size: 2.5rem; margin-bottom: 10px; }
+        h2 { color: var(--secondary); }
+
+        .btn {
+            background: var(--primary);
+            color: white;
+            border: none;
+            padding: 12px 25px;
+            border-radius: 15px;
+            font-size: 1.1rem;
+            cursor: pointer;
+            transition: 0.3s;
+            margin: 10px;
+            font-family: 'Kanit', sans-serif;
+            box-shadow: 0 4px 0 #d63366;
+        }
+
+        .btn:hover { transform: translateY(-2px); box-shadow: 0 6px 0 #d63366; }
+        .btn:active { transform: translateY(2px); box-shadow: 0 2px 0 #d63366; }
+        .btn-secondary { background: #5bc0de; box-shadow: 0 4px 0 #39a2bd; }
+
+        input[type="text"] {
+            width: 80%;
+            padding: 12px;
+            border: 2px solid #ddd;
+            border-radius: 15px;
+            font-size: 1rem;
+            outline: none;
+            margin-bottom: 15px;
+            text-align: center;
+        }
+
+        .stats-bar {
+            display: flex;
+            justify-content: space-around;
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 20px;
+            margin-bottom: 20px;
+            font-weight: bold;
+        }
+
+        .heart-icon { color: var(--danger); font-size: 1.2rem; }
+        .timer-icon { color: var(--warning); font-size: 1.2rem; }
+
+        .word-display {
+            background: #fff0f3;
+            padding: 30px;
+            border-radius: 20px;
+            margin: 20px 0;
+            border: 3px dashed var(--secondary);
+        }
+
+        #last-word {
+            font-size: 2rem;
+            color: var(--primary);
+            margin: 0;
+            word-wrap: break-word;
+        }
+
+        .player-turn {
+            padding: 5px 15px;
+            background: var(--primary);
+            color: white;
+            border-radius: 20px;
+            display: inline-block;
+            margin-bottom: 10px;
+        }
+
+        .leaderboard {
+            text-align: left;
+            margin: 20px auto;
+            width: 80%;
+        }
+
+        .rank-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 10px;
+            border-bottom: 1px solid #eee;
+        }
+
+        #timer-circle {
+            font-size: 1.5rem;
+            color: var(--warning);
+        }
+    </style>
+</head>
+
+<body>
+
+<div id="game-container">
+
+    <!-- หน้าแรก -->
+    <div id="screen-start" class="screen active">
+        <h1>🧩 Word Chain</h1>
+        <p>เกมต่อคำศัพท์ 3 ด่านสุดหรรษา</p>
+
+        <input type="text" id="username" placeholder="ใส่ชื่อของคุณที่นี่">
+        <br>
+
+        <button class="btn" onclick="initGame('bot')">
+              🤖 
+              เล่นกับบอท
+        </button>
+
+        <button class="btn btn-secondary" onclick="initGame('friends')">
+            <h/>👥<h/>
+            เล่นกับเพื่อน (2-4 คน)
+        </button>
+    </div>
+
+
+    <!-- หน้าเลือกจำนวนผู้เล่น -->
+    <div id="screen-players" class="screen">
+        <h2>จำนวนผู้เล่น</h2>
+
+        <button class="btn" onclick="setupPlayers(2)">2 คน</button>
+        <button class="btn" onclick="setupPlayers(3)">3 คน</button>
+        <button class="btn" onclick="setupPlayers(4)">4 คน</button>
+    </div>
+
+
+    <!-- หน้าเล่นเกม -->
+    <div id="screen-game" class="screen">
+
+        <div class="stats-bar">
+            <div>
+                <span class="heart-icon">❤️</span>
+                <span id="display-lives">3</span>
+            </div>
+
+            <div>
+                <span class="timer-icon">⏰</span>
+                <span id="display-timer">10</span>s
+            </div>
+
+            <div>
+                ด่าน <span id="display-level">1</span>/3
+            </div>
+        </div>
+
+        <div id="turn-indicator" class="player-turn">
+            ตาของคุณ
+        </div>
+
+        <p id="category-hint" style="font-weight:bold; color:#666;">
+            หมวด: สัตว์
+        </p>
+
+        <div class="word-display">
+            <small>คำศัพท์ล่าสุด:</small>
+            <h2 id="last-word">---</h2>
+        </div>
+
+        <input
+            type="text"
+            id="word-input"
+            placeholder="พิมพ์คำศัพท์ให้ตรงหมวด..."
+            autocomplete="off"
+        >
+
+        <br>
+
+        <button class="btn" onclick="handleSubmission()">
+            ส่งคำศัพท์!
+        </button>
+
+        <p id="progress-text">
+            ความคืบหน้า: 0/10 คำ
+        </p>
+    </div>
+
+
+    <!-- หน้าจบเกม -->
+    <div id="screen-result" class="screen">
+
+        <h2 id="result-title">จบเกม!</h2>
+
+        <div class="leaderboard" id="leaderboard-list"></div>
+
+        <button class="btn" onclick="location.reload()">
+            เล่นใหม่อีกครั้ง
+        </button>
+
+    </div>
+
+</div>
+
+
+<script>
+
+    // =====================================================
+    // ข้อมูลเกม
+    // =====================================================
+
+    const dictionary = {
+
+        1: {
+            name: "สัตว์ (Animals)",
+
+            th: [
+"ไก่","ไก่บ้าน","ไก่ป่า","ไก่แจ้","ไก่ฟ้า",
+"กา","กาดำ","กบ","กบต้นไม้","กบวัว","กวาง","กวางป่า","กวางดาว","กวางม้า","กวางเรนเดียร์",
+"กระต่าย","กระต่ายป่า","กระต่ายบ้าน","กระรอก","กระรอกบิน","กระรอกดิน","กระทิง","กระแต","กระบือ","กิ้งก่า","กิ้งก่าบิน","กุ้ง","กั้ง","กุ้งมังกร","กุ้งฝอย","กิ้งกือ",
+
+"เขียด","เขียดตะปาด","เขาแพะ","ควาย","ควายป่า","ค่าง","ค่างแว่น","ค่างหางยาว","ค้างคาว","ค้างคาวแม่ไก่","ค้างคาวมงกุฎ","คาปิบารา",
+
+"งู","งูเห่า","งูจงอาง","งูเหลือม","งูหลาม","งูเขียว","งูเขียวพระอินทร์","งูสิง","งูสิงหางลาย","งูปล้องฉนวน","งูสามเหลี่ยม","งูแมวเซา","งูทะเล","งูดิน","งูปี่แก้ว",
+
+"จระเข้","จระเข้น้ำจืด","จระเข้น้ำเค็ม","จิ้งจก","จิ้งจกบ้าน","จิ้งจกหางหนาม","จิ้งจอก","จิ้งจอกแดง","จิ้งจอกทะเลทราย","จิ้งเหลน","จิ้งเหลนบ้าน","จิ้งหรีด","จิงโจ้","จิงโจ้แดง","จิงโจ้ต้นไม้",
+
+"ฉลาม","ฉลามขาว","ฉลามวาฬ","ฉลามเสือ","ฉลามหัวค้อน","ฉลามครีบดำ","ฉลามครีบขาว","ฉลามกบ",
+
+"ช้าง","ช้างเอเชีย","ช้างแอฟริกา","ชะนี","ชะนีมือขาว","ชะนีดำ","ชิมแปนซี","ชิมแปนซีแคระ","ชีตาห์","ชะมด","ชะมดเช็ด","ช่อน","ช่อนทะเล",
+
+"ซาลาแมนเดอร์","ซาลาแมนเดอร์ไฟ","ซาลาแมนเดอร์ยักษ์","ซาร์ดีน",
+
+"ด้วง","ด้วงกว่าง","ด้วงคีม","ด้วงมูลสัตว์","ด้วงหนวดยาว","ดั๊ก","ดาวทะเล","ดาวเปราะ","ดอลฟิน","ดิงโก",
+
+"เต่า","เต่าบก","เต่าน้ำ","เต่าทะเล","เต่าหับ","เต่าดาว","เต่ากระ","เต่าตนุ","เต่ามะเฟือง","เต่าจมูกหมู",
+"ตุ๊กแก","ตุ๊กแกบ้าน","ตุ๊กแกเสือดาว","ตะขาบ","ตะขาบยักษ์","ตั๊กแตน","ตั๊กแตนตำข้าว","ตั๊กแตนใบไม้","ตัวนิ่ม","ตุ่น","ตุ่นปากเป็ด",
+
+"ทาก","ทากทะเล","ทูน่า","ทูน่าครีบน้ำเงิน","ทารันทูล่า","ทากบก",
+
+"นก","นกแก้ว","นกแก้วมาคอว์","นกกระจอก","นกกระจอกเทศ","นกกระเรียน","นกกระสา","นกกระทา",
+"นกกาเหว่า","นกกางเขน","นกขุนทอง","นกเขา","นกเค้าแมว","นกฮูก","นกอินทรี","นกเหยี่ยว",
+"นกยูง","นกฟลามิงโก","นกนางนวล","นกนางแอ่น","นกเพนกวิน","นกกระเต็น","นกเงือก","นกเอี้ยง",
+"นกพิราบ","นกคีรีบูน","นกฮัมมิงเบิร์ด","นกกระทุง",
+"นาก","นากทะเล","นากเล็กเล็บสั้น","หนู","หนูนา","หนูบ้าน","หนูท่อ","หนูแฮมสเตอร์","หนูตะเภา","หนูตะเภาแคระ","หนอน","หนอนไหม",
+
+"บ่าง","บีเวอร์","บุ้ง","บุ้งกี๋","บัฟฟาโล","ปลวก","ปลวกบิน",
+
+"ปลา","ปลาทู","ปลาทูแขก","ปลาวาฬ","ปลาหมึก","ปลาหมึกยักษ์","ปลาหมึกกระดอง","ปลาดุก","ปลาช่อน","ปลากัด",
+"ปลาทอง","ปลาคาร์ป","ปลานิล","ปลาตะเพียน","ปลาสอด","ปลาหางนกยูง","ปลากระเบน","ปลากระเบนนก",
+"ปลาฉนาก","ปลาสิงโต","ปลาปักเป้า","ปลาการ์ตูน","ปลากะพง","ปลาทูน่า","ปลาสลิด","ปลากระบอก",
+"ปู","ปูทะเล","ปูม้า","ปูเสฉวน","ปูอลาสกา",
+
+"ผึ้ง","ผึ้งหลวง","ผึ้งโพรง","ผึ้งชันโรง","ผีเสื้อ","ผีเสื้อกลางคืน","ผีเสื้อหางติ่ง",
+
+"ฝูงปลา","ฝูงนก",
+
+"พะยูน","พังพอน","แพะ","แพะภูเขา","แพนด้า","แพนด้าแดง","พังพอนกินปู","พญานาค",
+
+"ฟลามิงโก","ฟาโรห์ฟิช","เฟอเร็ต","เฟรนช์บูลด็อก",
+
+"ภู่ผึ้ง",
+
+"ม้า","ม้าลาย","ม้าแคระ","ม้าแข่ง","ม้าโพนี่","แมว","แมวบ้าน","แมวป่า","แมวเปอร์เซีย","แมวสยาม",
+"แมวเบงกอล","แมวเมนคูน","หมู","หมูป่า","หมูบ้าน","มด","มดแดง","มดดำ","มดคันไฟ",
+"แมลงวัน","แมลงปอ","แมลงสาบ","แมลงเต่าทอง","แมงมุม","แมงมุมกระโดด","แมงมุมทารันทูล่า","แมงป่อง","แมวน้ำ",
+
+"ยีราฟ","ยุง","ยุงลาย","ยุงก้นปล่อง","แรด","แรดขาว","แรดดำ","ไร","ไรแดง",
+
+"ลิง","ลิงกัง","ลิงวอก","ลิงแสม","ลิงอุรังอุตัง","ลิงกอริลลา","ลิงชิมแปนซี","ลา","ลาแคระ",
+"โลมา","โลมาปากขวด","โลมาสีชมพู","ลูกอ๊อด",
+
+"วัว","วัวแดง","วัวกระทิง","วาฬ","วาฬเพชฌฆาต","วาฬสีน้ำเงิน","วาฬหลังค่อม","วอมแบต",
+
+"สุนัข","สุนัขพันธุ์ไทย","สุนัขบางแก้ว","สุนัขโกลเด้นรีทรีฟเวอร์","สุนัขลาบราดอร์","สุนัขไซบีเรียนฮัสกี้",
+"เสือ","เสือโคร่ง","เสือดาว","เสือดำ","เสือชีตาห์","เสือจากัวร์","เสือพูมา","สิงโต","สิงโตทะเล",
+"สกั๊ง","สลอธ","สมเสร็จ","สุนัขจิ้งจอก","สุนัขป่า",
+
+"หมี","หมีแพนด้า","หมีขั้วโลก","หมีสีน้ำตาล","หมีดำ","หมา","หมาป่า","หมาป่าแดง",
+"ห่าน","ห่านบ้าน","หอย","หอยทาก","หอยนางรม","หอยแมลงภู่","หอยเชลล์","หมึก","หมึกยักษ์",
+
+"อูฐ","อูฐหนอกเดียว","อูฐสองหนอก","อึ่งอ่าง","อีกา","อีกาดำ","อีเห็น","อัลปากา","อิกัวนา",
+"อุรังอุตัง","อาร์มาดิลโล","แอกโซลอเติล",
+
+"ฮิปโป","ฮิปโปโปเตมัส","ฮัมมิงเบิร์ด","ฮัสกี้"
+],
+
+            en: [
+                "ant", "alligator", "alpaca", "ape", "armadillo",
+"bat", "bear", "bee", "bird", "buffalo", "butterfly",
+"cat", "camel", "chicken", "cheetah", "chimpanzee", "crocodile",
+"dog", "deer", "dolphin", "donkey", "duck",
+"eagle", "elephant", "eel",
+"fox", "frog", "flamingo",
+"goat", "gorilla", "giraffe", "goose",
+"hamster", "hen", "hippo", "horse",
+"iguana", "impala", "ironfish",
+"jaguar", "jellyfish",
+"kangaroo", "koala",
+"lion", "leopard", "llama",
+"monkey", "mouse", "moose",
+"newt",
+"octopus", "ostrich", "otter", "owl",
+"panda", "parrot", "penguin", "pig", "polar bear",
+"rabbit", "rat", "raccoon", "reindeer",
+"shark", "sheep", "snake", "snail", "spider", "squid",
+"tiger", "turtle", "turkey",
+"urchin",
+"vulture",
+"walrus", "whale", "wolf",
+"x-ray fish",
+"yak",
+"zebra"
+            ]
+        },
+
+
+        2: {
+            name: "ผลไม้ (Fruits)",
+
+            th: [
+                "ส้ม", "มังคุด", "มะม่วง", "มะพร้าว",
+                "มะละกอ", "แตงโม", "ทุเรียน",
+                "ลำไย", "เงาะ", "องุ่น",
+                "กล้วย", "สับปะรด",
+                "สตรอว์เบอร์รี", "ลิ้นจี่", "พุทรา"
+            ],
+
+            en: [
+                "apple", "banana", "cherry", "durian",
+                "elderberry", "fig", "grape", "honeydew",
+                "itaja", "jackfruit", "kiwi", "lemon",
+                "mango", "nectarine", "orange", "papaya",
+                "quince", "raspberry", "strawberry",
+                "tomato", "ugli", "vanilla",
+                "watermelon", "ximenia", "yuzu",
+                "zucchini"
+            ]
+        },
+
+
+        3: {
+            name: "อาชีพ (Occupations)",
+
+            th: [
+                "หมอ", "ครู", "ตำรวจ", "ทหาร",
+                "พยาบาล", "กุ๊ก", "ช่างไฟ",
+                "นักบิน", "ชาวนา", "วิศวกร",
+                "นักเขียน", "นักร้อง",
+                "นักแสดง", "ทนาย", "พ่อค้า"
+            ],
+
+            en: [
+                "actor", "builder", "chef", "doctor",
+                "engineer", "farmer", "guard",
+                "hunter", "idol", "judge",
+                "knight", "lawyer", "musician",
+                "nurse", "officer", "pilot",
+                "queen", "reporter", "soldier",
+                "teacher", "umpire", "vet",
+                "writer", "xylophonist",
+                "youtuber", "zookeeper"
+            ]
+        }
+    };
+
+
+    // =====================================================
+    // สถานะเกม
+    // =====================================================
+
+    let players = [];
+
+    let currentPlayerIndex = 0;
+
+    let currentLevel = 1;
+
+    let wordCount = 0;
+
+    let lastWord = "";
+
+    let usedWords = [];
+
+    let timer;
+
+    let timeLeft = 10;
+
+    let gameMode = "bot";
+
+
+    // =====================================================
+    // ระบบหน้าจอ
+    // =====================================================
+
+    function showScreen(screenId) {
+
+        document
+            .querySelectorAll(".screen")
+            .forEach(s => s.classList.remove("active"));
+
+        document
+            .getElementById(screenId)
+            .classList.add("active");
+    }
+
+
+    // =====================================================
+    // ระบบตัวอักษรไทย
+    // =====================================================
+
+    function getLastConsonant(word) {
+
+        if (!word) return "";
+
+        /*
+        ลบสระ วรรณยุกต์ และเครื่องหมายภาษาไทย
+        */
+
+        const cleaned = word
+            .replace(/[\u0E31-\u0E3A\u0E47-\u0E4E]/g, "");
+
+        return cleaned
+            .slice(-1)
+            .toLowerCase();
+    }
+
+
+    // =====================================================
+    // เริ่มเกม
+    // =====================================================
+
+    function initGame(mode) {
+
+        const name =
+            document
+                .getElementById("username")
+                .value
+                .trim() || "ผู้เล่น 1";
+
+        gameMode = mode;
+
+        if (mode === "bot") {
+
+            players = [
+
+                {
+                    name: name,
+                    lives: 3,
+                    score: 0,
+                    isBot: false
+                },
+
+                {
+                    name: "บอทสุดฉลาด",
+                    lives: 3,
+                    score: 0,
+                    isBot: true
+                }
+            ];
+
+            startGame();
+
+        } else {
+
+            showScreen("screen-players");
+        }
+    }
+
+
+    function setupPlayers(num) {
+
+        players = [];
+
+        for (let i = 1; i <= num; i++) {
+
+            players.push({
+
+                name:
+                    i === 1
+                        ? (
+                            document
+                                .getElementById("username")
+                                .value
+                                .trim() || "ผู้เล่น 1"
+                        )
+                        : "ผู้เล่น " + i,
+
+                lives: 3,
+
+                score: 0,
+
+                isBot: false
+            });
+        }
+
+        startGame();
+    }
+
+
+    function startGame() {
+
+        usedWords = [];
+
+        currentLevel = 1;
+
+        wordCount = 0;
+
+        lastWord = "";
+
+        currentPlayerIndex = 0;
+
+        showScreen("screen-game");
+
+        updateUI();
+
+        startTimer();
+    }
+
+
+    // =====================================================
+    // ระบบเวลา
+    // =====================================================
+
+    function startTimer() {
+
+        clearInterval(timer);
+
+        timeLeft = 67676767;
+
+        document
+            .getElementById("display-timer")
+            .innerText = timeLeft;
+
+        timer = setInterval(() => {
+
+            timeLeft--;
+
+            document
+                .getElementById("display-timer")
+                .innerText = timeLeft;
+
+            if (timeLeft <= 0) {
+
+                clearInterval(timer);
+
+                handleTimeout();
+            }
+
+        }, 1000);
+    }
+
+
+    function handleTimeout() {
+
+        alert(
+            players[currentPlayerIndex].name +
+            " หมดเวลา!"
+        );
+
+        reduceLife();
+    }
+
+
+    // =====================================================
+    // ตรวจสอบคำศัพท์
+    // =====================================================
+
+    function validateWord(word) {
+
+        if (!word) return false;
+
+        const lvWords =
+            dictionary[currentLevel];
+
+
+        // ตรวจสอบว่ามีคำใน Dictionary
+        const isExist =
+            lvWords.th.includes(word) ||
+            lvWords.en.includes(word);
+
+
+        if (!isExist) return false;
+
+
+        // =================================================
+        // ห้ามใช้คำเดิม
+        // =================================================
+
+        if (usedWords.includes(word)) {
+
+            alert("คำนี้ถูกใช้ไปแล้ว!");
+
+            return false;
+        }
+
+
+        // =================================================
+        // ตรวจสอบการต่อคำ
+        // =================================================
+
+        if (lastWord !== "") {
+
+            const lastChar =
+                getLastConsonant(lastWord);
+
+            const firstChar =
+                word.charAt(0).toLowerCase();
+
+
+            if (lastChar !== firstChar) {
+
+                return false;
+            }
+        }
+
+
+        return true;
+    }
+
+
+    // =====================================================
+    // ส่งคำ
+    // =====================================================
+
+    function handleSubmission() {
+
+        const input =
+            document.getElementById("word-input");
+
+        const word =
+            input.value
+                .trim()
+                .toLowerCase();
+
+        input.value = "";
+
+
+        if (validateWord(word)) {
+
+            // บันทึกคำที่ใช้แล้ว
+            usedWords.push(word);
+
+            lastWord = word;
+
+            players[currentPlayerIndex].score += 10;
+
+            wordCount++;
+
+
+            if (wordCount >= 10) {
+
+                nextLevel();
+
+            } else {
+
+                nextTurn();
+            }
+
+        } else {
+
+            if (!usedWords.includes(word)) {
+
+                alert(
+                    "คำศัพท์ไม่ถูกต้อง!\n" +
+                    "ต้องอยู่ในหมวดและต่อจากตัวอักษรเดิมให้ถูก"
+                );
+            }
+
+            reduceLife();
+        }
+    }
+
+
+    // =====================================================
+    // ลดชีวิต
+    // =====================================================
+
+    function reduceLife() {
+
+        players[currentPlayerIndex].lives--;
+
+
+        if (
+            players[currentPlayerIndex].lives <= 0
+        ) {
+
+            checkGameOver();
+
+        } else {
+
+            nextTurn();
+        }
+    }
+
+
+    // =====================================================
+    // เปลี่ยนตา
+    // =====================================================
+
+    function nextTurn() {
+
+        currentPlayerIndex =
+            (currentPlayerIndex + 1)
+            % players.length;
+
+        updateUI();
+
+        startTimer();
+
+
+        if (
+            players[currentPlayerIndex].isBot
+        ) {
+
+            setTimeout(
+                botPlay,
+                1500
+            );
+        }
+    }
+
+
+    // =====================================================
+    // บอท
+    // =====================================================
+
+   function botPlay() {
+
+    const lvWords = dictionary[currentLevel];
+
+    const allPossible = [
+        ...(lvWords.th || []),
+        ...(lvWords.en || [])
+    ];
+
+    let validWords = [];
+
+    if (lastWord === "") {
+
+        validWords = allPossible.filter(
+            word => !usedWords.includes(word)
+        );
+
+    } else {
+
+        const lastChar = getLastConsonant(lastWord);
+
+        validWords = allPossible.filter(word =>
+            word.charAt(0).toLowerCase() === lastChar &&
+            !usedWords.includes(word)
+        );
+    }
+
+    // ================================
+    // ปรับความง่าย/ยากของบอต
+    // ================================
+
+    // โอกาสที่บอตจะตอบไม่ได้เอง
+    const botFailChance = 0.50;
+
+    if (
+        validWords.length === 0 ||
+        Math.random() < botFailChance
+    ) {
+
+        alert("บอทคิดไม่ออก! 🤔");
+
+        reduceLife();
+
+        return;
+    }
+
+    // ================================
+    // สุ่มคำที่บอตจะใช้
+    // ================================
+
+    const randomWord =
+        validWords[
+            Math.floor(
+                Math.random() * validWords.length
+            )
+        ];
+
+    document
+        .getElementById("word-input")
+        .value = randomWord;
+
+    handleSubmission();
+}
+
+
+    // =====================================================
+    // เปลี่ยนด่าน
+    // =====================================================
+
+    function nextLevel() {
+
+        if (currentLevel < 3) {
+
+            currentLevel++;
+
+            wordCount = 0;
+
+            lastWord = "";
+
+            // ล้างคำที่ใช้แล้วเมื่อขึ้นด่านใหม่
+            usedWords = [];
+
+
+            alert(
+                "ยินดีด้วย! 🎉\n" +
+                "ผ่านเข้าสู่ด่านที่ " +
+                currentLevel
+            );
+
+
+            updateUI();
+
+            startTimer();
+
+        } else {
+
+            endGame(
+                "ยินดีด้วย! คุณพิชิตครบทุกด่านแล้ว 🎉"
+            );
+        }
+    }
+
+
+    // =====================================================
+    // ตรวจสอบเกมจบ
+    // =====================================================
+
+    function checkGameOver() {
+
+        const activePlayers =
+            players.filter(
+                p => p.lives > 0
+            );
+
+
+        if (
+            activePlayers.length <= 1 &&
+            players.length > 1
+        ) {
+
+            endGame(
+                "เกมจบลงแล้ว!"
+            );
+
+        } else if (
+            players.length === 1 &&
+            players[0].lives <= 0
+        ) {
+
+            endGame(
+                "คุณแพ้แล้ว!"
+            );
+
+        } else {
+
+            nextTurn();
+        }
+    }
+
+
+    // =====================================================
+    // จบเกม
+    // =====================================================
+
+    function endGame(msg) {
+
+        clearInterval(timer);
+
+        showScreen("screen-result");
+
+        document
+            .getElementById("result-title")
+            .innerText = msg;
+
+
+        const list =
+            document
+                .getElementById("leaderboard-list");
+
+
+        list.innerHTML =
+            "<h3>อันดับคะแนน:</h3>";
+
+
+        players
+            .sort(
+                (a, b) =>
+                    b.score - a.score
+            )
+            .forEach((p, index) => {
+
+                list.innerHTML += `
+
+                    <div class="rank-item">
+
+                        <span>
+                            ${index + 1}.
+                            ${p.name}
+                            ${p.isBot ? "(Bot)" : ""}
+                        </span>
+
+                        <span>
+                            ${p.score} คะแนน
+                        </span>
+
+                    </div>
+
+                `;
+            });
+    }
+
+
+    // =====================================================
+    // อัปเดต UI
+    // =====================================================
+
+    function updateUI() {
+
+        const currentPlayer =
+            players[currentPlayerIndex];
+
+
+        document
+            .getElementById("display-lives")
+            .innerText =
+            currentPlayer.lives;
+
+
+        document
+            .getElementById("display-level")
+            .innerText =
+            currentLevel;
+
+
+        document
+            .getElementById("last-word")
+            .innerText =
+            lastWord || "---";
+
+
+        document
+            .getElementById("category-hint")
+            .innerText =
+            "หมวด: " +
+            dictionary[currentLevel].name;
+
+
+        document
+            .getElementById("progress-text")
+            .innerText =
+            `ความคืบหน้า: ${wordCount}/10 คำ`;
+
+
+        document
+            .getElementById("turn-indicator")
+            .innerText =
+            "ตาของ: " +
+            currentPlayer.name;
+
+
+        const input =
+            document.getElementById("word-input");
+
+
+        if (currentPlayer.isBot) {
+
+            input.disabled = true;
+
+        } else {
+
+            input.disabled = false;
+
+            input.focus();
+        }
+    }
+
+
+    // =====================================================
+    // กด Enter เพื่อส่งคำ
+    // =====================================================
+
+    document
+        .getElementById("word-input")
+        .addEventListener(
+            "keydown",
+            function(event) {
+
+                if (
+                    event.key === "Enter" &&
+                    !this.disabled
+                ) {
+
+                    handleSubmission();
+                }
+            }
+        );
+
+</script>
+
+</body>
+</html>
